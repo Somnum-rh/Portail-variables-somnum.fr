@@ -81,9 +81,15 @@ export default function SalarieDashboard({ nom, onLogout }: SalarieDashboardProp
     })();
     const ch = supabase.channel('rh_sal_'+nom)
       .on('postgres_changes',{event:'*',schema:'public',table:'rh_data'},(p:any)=>{
-        const r=p.new??p.old; if(!r||r.salarie_key!==nom) return;
-        if(r.mois==='__heures__') setHeures(parseFloat(r.ndf)||0);
-        if(r.mois==='__notes__' && r.salarie_key===nom) setNote(r.notes||'');
+        const r=p.new??p.old;
+        if(r?.salarie_key && r.salarie_key!==nom) return;
+        const isNoteEvent = !r || !r.salarie_key || r.mois==='__notes__' || p.eventType==='DELETE';
+        if(isNoteEvent) {
+          // Relecture en base : garantit la synchro même si le payload DELETE est partiel
+          supabase.from('rh_data').select('notes').eq('salarie_key',nom).eq('mois','__notes__').maybeSingle()
+            .then(({data})=> setNote(data?.notes||''));
+        }
+        if(r?.mois==='__heures__') setHeures(parseFloat(r.ndf)||0);
       })
       .on('postgres_changes',{event:'*',schema:'public',table:'rh_config'},()=>{ fetchLabels(); })
       .subscribe();
