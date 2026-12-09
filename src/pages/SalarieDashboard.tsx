@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
-import { LogOut, Clock, ChevronDown, ChevronUp, MessageSquare, Send } from 'lucide-react';
+import { LogOut, Clock, ChevronDown, ChevronUp, MessageSquare, Send, Trash2 } from 'lucide-react';
 
 interface SalarieDashboardProps { nom: string; onLogout: () => void; }
 const MOIS = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
@@ -106,6 +106,16 @@ export default function SalarieDashboard({ nom, onLogout }: SalarieDashboardProp
     setSavingNote(false);
     if (error) { setNoteError('Erreur : ' + error.message); }
     else { setSavedNote(true); setTimeout(() => setSavedNote(false), 2500); }
+  };
+
+  const [clearingNote, setClearingNote] = useState(false);
+  const clearNote = async () => {
+    if (!window.confirm('Effacer définitivement votre note ?')) return;
+    setClearingNote(true);
+    const { error } = await supabase.from('rh_data').delete().eq('salarie_key', nom).eq('mois', '__notes__');
+    setClearingNote(false);
+    if (error) { setNoteError('Erreur : ' + error.message); }
+    else { setNote(''); }
   };
 
   const handleSave = async (mois:string) => {
@@ -232,12 +242,22 @@ export default function SalarieDashboard({ nom, onLogout }: SalarieDashboardProp
               className="w-full px-3 py-2.5 bg-[#f0f4fa] border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-[#1F4E79] resize-none transition-colors"
             />
             {noteError && <p className="text-xs text-red-500 font-medium">{noteError}</p>}
-            <button
-              onClick={saveNote}
-              disabled={savingNote}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all ${savedNote?'bg-green-500 text-white':savingNote?'bg-gray-300 text-gray-500':'bg-[#1F4E79] hover:bg-[#163d61] text-white'}`}>
-              <Send size={13}/>{savedNote?'Envoyé !':savingNote?'Envoi…':'Envoyer la note'}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={saveNote}
+                disabled={savingNote}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all ${savedNote?'bg-green-500 text-white':savingNote?'bg-gray-300 text-gray-500':'bg-[#1F4E79] hover:bg-[#163d61] text-white'}`}>
+                <Send size={13}/>{savedNote?'Envoyé !':savingNote?'Envoi…':'Envoyer la note'}
+              </button>
+              {note.trim() !== '' && (
+                <button
+                  onClick={clearNote}
+                  disabled={clearingNote}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm text-gray-400 hover:text-red-500 hover:bg-red-50 transition-all disabled:opacity-50">
+                  <Trash2 size={13}/>{clearingNote?'…':'Effacer'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

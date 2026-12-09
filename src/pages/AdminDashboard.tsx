@@ -151,6 +151,16 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
     } catch {}
   };
 
+  // Suppression de notes (commentaires lus)
+  const [deletingNote, setDeletingNote] = useState<string|null>(null);
+  const deleteNote = async (sal: string) => {
+    if (!window.confirm(`Effacer la note de ${sal} ?`)) return;
+    setDeletingNote(sal);
+    await supabase.from('rh_data').delete().eq('salarie_key', sal).eq('mois', '__notes__');
+    setAllNotes(prev => { const n = {...prev}; delete n[sal]; return n; });
+    setDeletingNote(null);
+  };
+
   // Charger hSup depuis data quand data change
   useEffect(() => {
     if (data.length === 0) return;
@@ -772,7 +782,25 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
             {/* NOTES */}
             {tab === 'notes' && (
               <div className="space-y-3">
-                <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Notes des collaborateurs</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Notes des collaborateurs</p>
+                  {Object.keys(allNotes).length > 0 && (
+                    <button
+                      onClick={async () => {
+                        if (!window.confirm(`Effacer toutes les ${Object.keys(allNotes).length} notes ?`)) return;
+                        setDeletingNote('__all__');
+                        for (const sal of Object.keys(allNotes)) {
+                          await supabase.from('rh_data').delete().eq('salarie_key', sal).eq('mois', '__notes__');
+                        }
+                        setAllNotes({});
+                        setDeletingNote(null);
+                      }}
+                      disabled={deletingNote === '__all__'}
+                      className="text-xs text-gray-400 hover:text-red-500 font-medium transition-colors disabled:opacity-50">
+                      {deletingNote === '__all__' ? 'Effacement…' : 'Tout effacer'}
+                    </button>
+                  )}
+                </div>
                 {Object.keys(allNotes).length === 0 && (
                   <div className="bg-white rounded-2xl p-8 text-center text-gray-400 text-sm">
                     <MessageSquare size={32} className="mx-auto mb-2 opacity-30" />
@@ -786,6 +814,13 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                         <MessageSquare size={13} className="text-[#1F4E79]" />
                       </div>
                       <span className="text-sm font-bold text-gray-700">{sal}</span>
+                      <button
+                        onClick={() => deleteNote(sal)}
+                        disabled={deletingNote === sal}
+                        title="Effacer cette note (lue)"
+                        className="ml-auto p-1.5 rounded-lg text-gray-300 hover:bg-red-50 hover:text-red-500 transition-all disabled:opacity-50">
+                        {deletingNote === sal ? <span className="w-3 h-3 border-2 border-red-300 border-t-red-500 rounded-full animate-spin block"/> : <Trash2 size={13}/>}
+                      </button>
                     </div>
                     <p className="text-sm text-gray-600 bg-[#f0f4fa] rounded-xl px-3 py-2.5 whitespace-pre-wrap">{allNotes[sal]}</p>
                   </div>
